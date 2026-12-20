@@ -9,6 +9,9 @@ Rules:
   its current path, for night_wait seconds (so someone using the panel at
   night isn't pulled away mid-tap).
 - Leaving night while still on the night view: go home now.
+- When night mode shows the screensaver instead of a view (night_uses_view
+  False), night is treated like any other time: no night view, and a panel
+  left on the night view goes home.
 - Not night, off the home view, untouched for idle_return seconds and on
   that path for idle_return seconds: go home.
 """
@@ -33,6 +36,7 @@ class NavInputs:
     night_wait: float  # seconds untouched before moving to the night view
     idle_return: float  # seconds; 0 turns idle return off
     leave_alone: tuple[str, ...] = field(default_factory=tuple)
+    night_uses_view: bool = True
 
 
 def _same(a: str, b: str) -> bool:
@@ -45,8 +49,8 @@ def target_path(i: NavInputs) -> str | None:
         return None
     if any(i.path.startswith(p) for p in i.leave_alone if p):
         return None
-    on_night = _same(i.path, i.night_path)
-    if i.mode == NIGHT:
+    on_night = bool(i.night_path) and _same(i.path, i.night_path)
+    if i.mode == NIGHT and i.night_uses_view and i.night_path:
         if on_night:
             return None
         if i.untouched_for >= i.night_wait and i.path_age >= i.night_wait:

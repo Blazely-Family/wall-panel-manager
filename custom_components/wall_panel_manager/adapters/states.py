@@ -58,3 +58,11 @@ def seconds_since_change(
     if state is None:
         return 0.0
     return max(0.0, (now - state.last_changed).total_seconds())
+
+
+def last_changed(hass: HomeAssistant, entity_id: str | None) -> datetime | None:
+    """When the entity last changed state, or None if it can't be read."""
+    if not entity_id:
+        return None
+    state = hass.states.get(entity_id)
+    return state.last_changed if state is not None else None
