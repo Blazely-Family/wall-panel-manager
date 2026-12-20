@@ -1,0 +1,15 @@
+{
+  "domain": "wall_panel_manager",
+  "name": "Wall Panel Manager",
+  "after_dependencies": [
+    "browser_mod"
+  ],
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/Blazely-Family/wall-panel-manager",
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Blazely-Family/wall-panel-manager/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
