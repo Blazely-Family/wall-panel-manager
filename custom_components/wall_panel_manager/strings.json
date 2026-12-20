@@ -1,0 +1,173 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wall Panel Manager",
+        "description": "House-wide times. Panels are added afterwards with Add panel.",
+        "data": {
+          "day_start": "Day starts",
+          "evening_start": "Evening starts"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Wall Panel Manager is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Wall Panel Manager",
+        "data": {
+          "day_start": "Day starts",
+          "evening_start": "Evening starts"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "panel": {
+      "initiate_flow": {
+        "user": "Add panel"
+      },
+      "entry_type": "Panel",
+      "step": {
+        "user": {
+          "title": "Add panel",
+          "sections": {
+            "panel": {
+              "name": "Panel",
+              "data": {
+                "browser_device": "Browser Mod device",
+                "home_path": "Home view",
+                "lux_entity": "Light sensor"
+              },
+              "data_description": {
+                "browser_device": "The panel's browser. Its touch, page and player entities are found from it.",
+                "home_path": "Dashboard path idle panels return to, e.g. /panels/hallway.",
+                "lux_entity": "Room light level, in lux."
+              }
+            },
+            "night": {
+              "name": "Night mode",
+              "data": {
+                "night_enabled": "Use night mode",
+                "night_path": "Night view",
+                "enter_below_lux": "Dark at or below",
+                "exit_above_lux": "Light at or above",
+                "exit_hold_seconds": "Light for",
+                "untouched_seconds": "Untouched for",
+                "night_not_before": "Night not before",
+                "night_ends_by": "Night always ends by",
+                "house_night_entity": "House night entity"
+              },
+              "data_description": {
+                "night_path": "Dashboard path shown in night mode, e.g. /panels/night.",
+                "enter_below_lux": "Room counts as dark at or below this light level.",
+                "exit_above_lux": "Room counts as light again at or above this level...",
+                "exit_hold_seconds": "...once it has stayed there this long.",
+                "untouched_seconds": "Night mode waits until nobody has touched the panel for this long.",
+                "night_not_before": "Earliest time night mode can start. Leave empty for any time.",
+                "night_ends_by": "Morning cut-off. Leave empty to end only when the room is light.",
+                "house_night_entity": "Optional. When this is on (or an alarm is armed for night), the panel goes to night mode too."
+              }
+            },
+            "navigation": {
+              "name": "Navigation",
+              "data": {
+                "idle_return_minutes": "Return home after",
+                "leave_alone_paths": "Leave alone on",
+                "stop_screensaver_on_move": "Stop the screensaver when moving"
+              },
+              "data_description": {
+                "idle_return_minutes": "Minutes untouched on another view before going home. 0 turns this off.",
+                "leave_alone_paths": "Comma-separated paths the panel is never moved away from, e.g. a lock screen.",
+                "stop_screensaver_on_move": "Stops WallPanel's screensaver before each move."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Configure panel",
+          "sections": {
+            "panel": {
+              "name": "Panel",
+              "data": {
+                "browser_device": "Browser Mod device",
+                "home_path": "Home view",
+                "lux_entity": "Light sensor"
+              },
+              "data_description": {
+                "browser_device": "The panel's browser. Its touch, page and player entities are found from it.",
+                "home_path": "Dashboard path idle panels return to, e.g. /panels/hallway.",
+                "lux_entity": "Room light level, in lux."
+              }
+            },
+            "night": {
+              "name": "Night mode",
+              "data": {
+                "night_enabled": "Use night mode",
+                "night_path": "Night view",
+                "enter_below_lux": "Dark at or below",
+                "exit_above_lux": "Light at or above",
+                "exit_hold_seconds": "Light for",
+                "untouched_seconds": "Untouched for",
+                "night_not_before": "Night not before",
+                "night_ends_by": "Night always ends by",
+                "house_night_entity": "House night entity"
+              },
+              "data_description": {
+                "night_path": "Dashboard path shown in night mode, e.g. /panels/night.",
+                "enter_below_lux": "Room counts as dark at or below this light level.",
+                "exit_above_lux": "Room counts as light again at or above this level...",
+                "exit_hold_seconds": "...once it has stayed there this long.",
+                "untouched_seconds": "Night mode waits until nobody has touched the panel for this long.",
+                "night_not_before": "Earliest time night mode can start. Leave empty for any time.",
+                "night_ends_by": "Morning cut-off. Leave empty to end only when the room is light.",
+                "house_night_entity": "Optional. When this is on (or an alarm is armed for night), the panel goes to night mode too."
+              }
+            },
+            "navigation": {
+              "name": "Navigation",
+              "data": {
+                "idle_return_minutes": "Return home after",
+                "leave_alone_paths": "Leave alone on",
+                "stop_screensaver_on_move": "Stop the screensaver when moving"
+              },
+              "data_description": {
+                "idle_return_minutes": "Minutes untouched on another view before going home. 0 turns this off.",
+                "leave_alone_paths": "Comma-separated paths the panel is never moved away from, e.g. a lock screen.",
+                "stop_screensaver_on_move": "Stops WallPanel's screensaver before each move."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "exit_below_enter": "The light level must be at or above the dark level.",
+        "night_path_needed": "Night mode needs a night view.",
+        "path_must_start_with_slash": "The home view is a dashboard path starting with /."
+      },
+      "abort": {
+        "reconfigure_successful": "Panel updated."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "day": "Day",
+          "evening": "Evening",
+          "night": "Night"
+        }
+      }
+    },
+    "binary_sensor": {
+      "dark": {
+        "name": "Dark"
+      }
+    }
+  }
+}
