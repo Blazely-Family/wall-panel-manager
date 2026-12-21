@@ -29,6 +29,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_BROWSER_DEVICE,
+    CONF_CAMERA_PROFILE_ENTITY,
     CONF_DAY_START,
     CONF_ENDS_BY,
     CONF_ENTER_LUX,
@@ -42,6 +43,8 @@ from .const import (
     CONF_LUX_ENTITY,
     CONF_NIGHT_ENABLED,
     CONF_NIGHT_PATH,
+    CONF_NIGHT_PROFILE,
+    CONF_NIGHT_SHOWS,
     CONF_NOT_BEFORE,
     CONF_STOP_SCREENSAVER,
     CONF_UNTOUCHED,
@@ -49,9 +52,12 @@ from .const import (
     DEFAULT_EVENING_START,
     DEFAULTS,
     DOMAIN,
+    NIGHT_SHOWS_OPTIONS,
     SECTION_NAVIGATION,
     SECTION_NIGHT,
     SECTION_PANEL,
+    SECTION_SCREENSAVER,
+    SHOWS_VIEW,
     SUBENTRY_PANEL,
 )
 
@@ -138,9 +144,10 @@ class HubOptionsFlow(OptionsFlow):
 
 
 def _panel_schema(data: dict[str, Any]) -> vol.Schema:
-    """The Add panel / Configure form, in three sections."""
+    """The Add panel / Configure form, in four sections."""
     p = data.get(SECTION_PANEL, {})
     n = data.get(SECTION_NIGHT, {})
+    s = data.get(SECTION_SCREENSAVER, {})
     g = data.get(SECTION_NAVIGATION, {})
 
     def d(sec: dict[str, Any], key: str) -> Any:
@@ -166,6 +173,15 @@ def _panel_schema(data: dict[str, Any]) -> vol.Schema:
             vol.Required(CONF_NIGHT_ENABLED, default=d(n, CONF_NIGHT_ENABLED)): (
                 selector.BooleanSelector()
             ),
+            vol.Required(CONF_NIGHT_SHOWS, default=d(n, CONF_NIGHT_SHOWS)): (
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=NIGHT_SHOWS_OPTIONS,
+                        translation_key=CONF_NIGHT_SHOWS,
+                        mode=selector.SelectSelectorMode.LIST,
+                    )
+                )
+            ),
             _opt(CONF_NIGHT_PATH, n): _TEXT,
             vol.Required(CONF_ENTER_LUX, default=d(n, CONF_ENTER_LUX)): _number(
                 0, 500, 0.5, "lx"
@@ -188,6 +204,16 @@ def _panel_schema(data: dict[str, Any]) -> vol.Schema:
             ),
         }
     )
+    screensaver = vol.Schema(
+        {
+            vol.Required(CONF_NIGHT_PROFILE, default=d(s, CONF_NIGHT_PROFILE)): _TEXT,
+            _opt(CONF_CAMERA_PROFILE_ENTITY, s): selector.EntitySelector(
+                selector.EntitySelectorConfig(
+                    domain=["input_text", "input_select", "select", "sensor"]
+                )
+            ),
+        }
+    )
     navigation = vol.Schema(
         {
             vol.Required(CONF_IDLE_RETURN, default=d(g, CONF_IDLE_RETURN)): _number(
@@ -205,6 +231,9 @@ def _panel_schema(data: dict[str, Any]) -> vol.Schema:
         {
             vol.Required(SECTION_PANEL): section(panel, {"collapsed": False}),
             vol.Required(SECTION_NIGHT): section(night, {"collapsed": False}),
+            vol.Required(SECTION_SCREENSAVER): section(
+                screensaver, {"collapsed": True}
+            ),
             vol.Required(SECTION_NAVIGATION): section(navigation, {"collapsed": True}),
         }
     )
@@ -216,7 +245,8 @@ def _validate(user_input: dict[str, Any]) -> dict[str, str]:
     night = user_input.get(SECTION_NIGHT, {})
     if night.get(CONF_EXIT_LUX, 0) < night.get(CONF_ENTER_LUX, 0):
         errors[SECTION_NIGHT] = "exit_below_enter"
-    if night.get(CONF_NIGHT_ENABLED) and not night.get(CONF_NIGHT_PATH):
+    shows_view = night.get(CONF_NIGHT_SHOWS, SHOWS_VIEW) == SHOWS_VIEW
+    if night.get(CONF_NIGHT_ENABLED) and shows_view and not night.get(CONF_NIGHT_PATH):
         errors[SECTION_NIGHT] = "night_path_needed"
     if not str(user_input.get(SECTION_PANEL, {}).get(CONF_HOME_PATH, "")).startswith("/"):
         errors[SECTION_PANEL] = "path_must_start_with_slash"

@@ -53,3 +53,21 @@ def test_leave_alone_paths():
 
 def test_non_dashboard_path_ignored():
     assert target_path(replace(BASE, path=None)) is None
+
+
+def test_screensaver_night_stays_home():
+    night = replace(BASE, mode="night", untouched_for=60, path_age=60, night_uses_view=False)
+    assert target_path(night) is None
+
+
+def test_screensaver_night_leaves_old_night_view():
+    night = replace(BASE, mode="night", path="/panels/night", night_uses_view=False)
+    assert target_path(night) == "/panels/hallway"
+
+
+def test_screensaver_night_still_returns_home_when_idle():
+    night = replace(
+        BASE, mode="night", path="/panels/weather", untouched_for=300, path_age=300,
+        night_uses_view=False,
+    )
+    assert target_path(night) == "/panels/hallway"

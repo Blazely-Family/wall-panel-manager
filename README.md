@@ -36,13 +36,16 @@ Release 0.1 covers panels and night mode. Motion camera pop-ups, a pop-up sound,
 | Panel | Home view | | Dashboard path the panel returns to, e.g. `/panels/hallway` |
 | Panel | Light sensor | | Room light level in lux |
 | Night mode | Use night mode | on | |
-| Night mode | Night view | | Dashboard path shown in night mode, e.g. `/panels/night` |
+| Night mode | Night shows | Night view | **Night view**: the panel navigates to a night dashboard. **Screensaver**: it stays where it is and WallPanel's screensaver starts with the night profile |
+| Night mode | Night view | | Dashboard path shown in night mode, e.g. `/panels/night` (night view only) |
 | Night mode | Dark at or below | 5 lx | The room counts as dark at or below this |
 | Night mode | Light at or above / Light for | 10 lx / 15 s | It counts as light again once it stays at or above this level for this long |
 | Night mode | Untouched for | 30 s | Night mode waits until nobody has touched the panel for this long |
 | Night mode | Night not before | none | Earliest time night mode may start |
 | Night mode | Night always ends by | none | Morning cut-off |
 | Night mode | House night entity | none | When it is on (or an alarm panel is armed for night), the panel goes to night mode too |
+| Screensaver | Night profile | `night` | WallPanel profile used in night mode when night shows the screensaver |
+| Screensaver | Camera profile from | none | An entity whose state names a WallPanel camera profile while a camera alert is showing; it wins over the night profile |
 | Navigation | Return home after | 5 min | Minutes untouched on another view before going home; 0 turns it off |
 | Navigation | Leave alone on | | Comma-separated paths the panel is never moved from, e.g. a lock screen |
 | Navigation | Stop the screensaver when moving | on | Stops WallPanel's screensaver before each move |
@@ -53,12 +56,16 @@ Release 0.1 covers panels and night mode. Motion camera pop-ups, a pop-up sound,
 | --- | --- | --- |
 | Mode | sensor (day, evening, night) | The panel's current mode |
 | Dark | binary sensor | The room counts as dark; the `lux` attribute shows the reading used |
+| Screensaver profile | sensor | The WallPanel profile the panel should use now: a camera, the night profile, or `none`. Set WallPanel's `profile_entity` to it |
+| Knock at night | switch (config) | Whether this panel should knock for camera alerts in night mode. Remembers its state; off at first |
 
 ## Rules
 
 1. **Dark** turns on at or below *Dark at or below*, and off once the light stays at or above *Light at or above* for *Light for*.
 2. **Mode** is night when night mode is on, the time allows it, and either the house night entity is on, or the room is dark and the panel has been untouched for *Untouched for*. It stays night while the room is dark or the house night entity is on. Otherwise it is the time band.
-3. **Navigation:** in night mode the panel goes to the night view once untouched for *Untouched for*. Leaving night mode on the night view sends it home at once. Off the home view and untouched for *Return home after*, it goes home. Paths in *Leave alone on* are never touched.
+3. **Screensaver profile** is the camera profile while one is set, else the night profile while in night mode with *Night shows* = Screensaver, else `none`.
+4. **Starting the screensaver:** with *Night shows* = Screensaver, the screensaver is started once the panel has been untouched for *Untouched for* in night mode, and again after each touch.
+5. **Navigation:** in night mode the panel goes to the night view once untouched for *Untouched for*. Leaving night mode on the night view sends it home at once. Off the home view and untouched for *Return home after*, it goes home. Paths in *Leave alone on* are never touched.
 
 ## Code layout
 
@@ -71,7 +78,8 @@ custom_components/wall_panel_manager/
   const.py           names, config keys and defaults (no logic)
   pipeline.py        wiring: gathers inputs, runs the nodes, publishes, acts
   entity.py          base entity: puts entities on the panel's own device
-  sensor.py          Mode
+  sensor.py          Mode, Screensaver profile
+  switch.py          Knock at night
   binary_sensor.py   Dark
   nodes/             pure rules, no Home Assistant imports
     band.py          clock -> day / evening
@@ -79,8 +87,10 @@ custom_components/wall_panel_manager/
     night_window.py  clock -> is night mode allowed now
     mode.py          band + dark + touch + house night -> mode
     navigation.py    mode + where the panel is -> where it should go
+    screensaver_profile.py  mode + camera -> WallPanel profile name
+    screensaver_start.py    mode + touch -> start the screensaver now?
   adapters/          the only code that talks to Home Assistant
-    browser_mod.py   finds a browser's entities; navigate; stop screensaver
+    browser_mod.py   finds a browser's entities; navigate; start/stop screensaver
     states.py        reads entity states as plain values
 tests/               one test file per node
 ```

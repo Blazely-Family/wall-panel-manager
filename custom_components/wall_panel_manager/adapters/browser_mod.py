@@ -3,7 +3,7 @@
 In:  a Browser Mod device id (picked in Configure)
 Out: BrowserLinks - the browser id and the entities this integration reads
      (activity, path) and later plays sound on (player);
-     navigate() and stop_screensaver() actions on that browser.
+     navigate(), start_screensaver() and stop_screensaver() actions on that browser.
 
 Browser Mod's entities are found by their unique id suffix on the device, so
 renaming an entity in the UI doesn't break anything.
@@ -28,11 +28,15 @@ _SUFFIX_PATH = "-browser_path"
 _SUFFIX_PLAYER = "-player"
 
 # Stops WallPanel's screensaver with its usual 3 s fade, if it is running.
-_STOP_SCREENSAVER_JS = (
+_WALLPANEL = (
     'document.querySelector("home-assistant")?.shadowRoot'
     '?.querySelector("home-assistant-main")?.shadowRoot'
-    '?.querySelector("wallpanel-view")?.stopScreensaver(3);'
+    '?.querySelector("wallpanel-view")'
 )
+_STOP_SCREENSAVER_JS = _WALLPANEL + "?.stopScreensaver(3);"
+
+# Starts WallPanel's screensaver now, if WallPanel is running on this view.
+_START_SCREENSAVER_JS = _WALLPANEL + "?.startScreensaver();"
 
 
 @dataclass(frozen=True)
@@ -91,5 +95,15 @@ async def stop_screensaver(hass: HomeAssistant, browser_id: str) -> None:
         BROWSER_MOD,
         "javascript",
         {"browser_id": [browser_id], "code": _STOP_SCREENSAVER_JS},
+        blocking=False,
+    )
+
+
+async def start_screensaver(hass: HomeAssistant, browser_id: str) -> None:
+    """Start WallPanel's screensaver on the browser now."""
+    await hass.services.async_call(
+        BROWSER_MOD,
+        "javascript",
+        {"browser_id": [browser_id], "code": _START_SCREENSAVER_JS},
         blocking=False,
     )

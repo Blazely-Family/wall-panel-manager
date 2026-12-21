@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from .const import SUBENTRY_PANEL
 from .pipeline import PanelController
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH]
 
 type WallPanelConfigEntry = ConfigEntry[dict[str, PanelController]]
 

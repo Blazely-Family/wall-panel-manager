@@ -1,7 +1,8 @@
 """Wiring: one PanelController per panel.
 
 In:  the hub's options (day/evening start) and one panel sub-entry's data
-Out: the panel's Mode and Dark (read by its entities) and navigation actions
+Out: the panel's Mode, Dark and Screensaver profile (read by its entities),
+     navigation actions, and starting the screensaver at night
 
 This file only connects things: it gathers inputs through the adapters, runs
 them through the nodes in order, and hands the results to the entities and
@@ -10,7 +11,9 @@ the Browser Mod adapter. The rules themselves live in nodes/.
     lux ----------------> dark ----+
     clock --> band ---------------+|
     clock --> night_window -------+|
-    activity, house night -------> mode --> navigation --> Browser Mod
+    activity, house night -------> mode --+--> navigation --------> Browser Mod
+    camera profile entity ----------------+--> screensaver_profile -> entity
+                                          +--> screensaver_start --> Browser Mod
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from homeassistant.util import dt as dt_util
 from .adapters import browser_mod, states
 from .const import (
     CONF_BROWSER_DEVICE,
+    CONF_CAMERA_PROFILE_ENTITY,
     CONF_DAY_START,
     CONF_ENDS_BY,
     CONF_ENTER_LUX,
@@ -43,6 +47,8 @@ from .const import (
     CONF_LUX_ENTITY,
     CONF_NIGHT_ENABLED,
     CONF_NIGHT_PATH,
+    CONF_NIGHT_PROFILE,
+    CONF_NIGHT_SHOWS,
     CONF_NOT_BEFORE,
     CONF_STOP_SCREENSAVER,
     CONF_UNTOUCHED,
@@ -50,6 +56,7 @@ from .const import (
     DEFAULT_EVENING_START,
     DEFAULTS,
     DOMAIN,
+    SHOWS_SCREENSAVER,
     TICK_SECONDS,
 )
 from .nodes.band import band_for
@@ -57,6 +64,8 @@ from .nodes.dark import next_dark
 from .nodes.mode import NIGHT, ModeInputs, next_mode
 from .nodes.navigation import NavInputs, target_path
 from .nodes.night_window import night_allowed
+from .nodes.screensaver_profile import profile_for
+from .nodes.screensaver_start import should_start
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,9 +127,15 @@ class PanelController:
         )
         self.dark: bool = False
         self.lux: float | None = None
+        self.profile: str = profile_for(self.mode, "", "", None)
+        # Optional: a per-panel "Knock at night" switch registers itself here.
+        self.night_knock: bool = False
 
         self._bright_since: datetime | None = None
         self._last_sent: tuple[str, datetime] | None = None
+        # Which touch we last started the screensaver after: ("after", the
+        # activity entity's last_changed), or None when not started this night.
+        self._started_after: tuple[str, datetime | None] | None = None
         self._unsubs: list[Callable[[], None]] = []
 
     # ---- lifecycle -------------------------------------------------------
@@ -137,6 +152,7 @@ class PanelController:
             for e in (
                 self.cfg.get(CONF_LUX_ENTITY),
                 self.cfg.get(CONF_HOUSE_NIGHT),
+                self.cfg.get(CONF_CAMERA_PROFILE_ENTITY),
                 self.links.activity_entity if self.links else None,
                 self.links.path_entity if self.links else None,
             )
@@ -224,10 +240,40 @@ class PanelController:
             )
         )
 
-        changed = (mode, dark, lux) != (self.mode, self.dark, self.lux)
-        self.mode, self.dark, self.lux = mode, dark, lux
+        # mode + camera -> screensaver profile
+        night_shows = cfg.get(CONF_NIGHT_SHOWS)
+        profile = profile_for(
+            mode,
+            night_shows,
+            str(cfg.get(CONF_NIGHT_PROFILE) or ""),
+            states.as_text(self.hass, cfg.get(CONF_CAMERA_PROFILE_ENTITY)),
+        )
+
+        changed = (mode, dark, lux, profile) != (
+            self.mode,
+            self.dark,
+            self.lux,
+            self.profile,
+        )
+        self.mode, self.dark, self.lux, self.profile = mode, dark, lux, profile
         if changed:
             async_dispatcher_send(self.hass, signal_update(self.subentry_id))
+
+        # mode + touch -> start the screensaver (night shows the screensaver)
+        if links is not None:
+            touch = ("after", states.last_changed(self.hass, activity))
+            if mode != NIGHT:
+                self._started_after = None
+            started = self._started_after == touch
+            if should_start(
+                mode,
+                night_shows,
+                untouched_for,
+                float(cfg[CONF_UNTOUCHED]),
+                started,
+            ):
+                self._started_after = touch
+                await browser_mod.start_screensaver(self.hass, links.browser_id)
 
         # mode + path -> navigation
         if links is None or not cfg.get(CONF_HOME_PATH):
@@ -243,6 +289,7 @@ class PanelController:
                 path_age=states.seconds_since_change(self.hass, path_entity, now),
                 night_wait=float(cfg[CONF_UNTOUCHED]),
                 idle_return=float(cfg[CONF_IDLE_RETURN]) * 60,
+                night_uses_view=night_shows != SHOWS_SCREENSAVER,
                 leave_alone=tuple(
                     p.strip()
                     for p in str(cfg.get(CONF_LEAVE_ALONE) or "").split(",")
@@ -250,7 +297,7 @@ class PanelController:
                 ),
             )
         )
-        if target is None or (mode == NIGHT and not cfg.get(CONF_NIGHT_PATH)):
+        if target is None:
             return
         if self._last_sent and self._last_sent[0] == target:
             if now - self._last_sent[1] < _RESEND_AFTER:

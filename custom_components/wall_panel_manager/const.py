@@ -28,10 +28,22 @@ CONF_ENDS_BY = "night_ends_by"
 CONF_HOUSE_NIGHT = "house_night_entity"
 CONF_IDLE_RETURN = "idle_return_minutes"
 CONF_STOP_SCREENSAVER = "stop_screensaver_on_move"
+CONF_NIGHT_SHOWS = "night_shows"
+CONF_NIGHT_PROFILE = "night_profile"
+CONF_CAMERA_PROFILE_ENTITY = "camera_profile_entity"
+
+# What the panel shows in night mode
+SHOWS_VIEW = "view"  # navigate to the night view
+SHOWS_SCREENSAVER = "screensaver"  # start WallPanel with the night profile
+NIGHT_SHOWS_OPTIONS = [SHOWS_VIEW, SHOWS_SCREENSAVER]
+
+# Screensaver profile sensor value when no profile applies
+NO_PROFILE = "none"
 
 SECTION_PANEL = "panel"
 SECTION_NIGHT = "night"
 SECTION_NAVIGATION = "navigation"
+SECTION_SCREENSAVER = "screensaver"
 
 DEFAULTS = {
     CONF_NIGHT_ENABLED: True,
@@ -42,6 +54,8 @@ DEFAULTS = {
     CONF_IDLE_RETURN: 5,
     CONF_STOP_SCREENSAVER: True,
     CONF_LEAVE_ALONE: "",
+    CONF_NIGHT_SHOWS: SHOWS_VIEW,
+    CONF_NIGHT_PROFILE: "night",
 }
 
 # How often each panel is re-checked even without a state change, so
