@@ -56,14 +56,36 @@ Release 0.1 covers panels and night mode. Motion camera pop-ups, a pop-up sound,
 | --- | --- | --- |
 | Mode | sensor (day, evening, night) | The panel's current mode |
 | Dark | binary sensor | The room counts as dark; the `lux` attribute shows the reading used |
-| Screensaver profile | sensor | The WallPanel profile the panel should use now: a camera, the night profile, or `none`. Set WallPanel's `profile_entity` to it |
+| Screensaver profile | sensor | The WallPanel profile the panel should use now: a camera, the night profile, or `none`. Set WallPanel's `profile_entity` to it. Its `wallpanel` attribute holds live WallPanel options (see below); set WallPanel's `config_entity` to the same sensor |
 | Knock at night | switch (config) | Whether this panel should knock for camera alerts in night mode. Remembers its state; off at first |
+| Photos at night | switch (config) | Whether the screensaver keeps showing photos in night mode. Off = black background with the clock and alerts. Remembers its state; off at first |
+
+## Live WallPanel settings
+
+WallPanel (4.70 or later) can take options from an entity attribute through `config_entity`, on top of the dashboard config and every profile, and it applies them straight away without reloading the panel. Each panel's **Screensaver profile** sensor publishes such an attribute, so a panel's own settings live on its device instead of in a dashboard profile:
+
+```yaml
+wallpanel:
+  enabled: true
+  profile_entity: sensor.hallway_panel_screensaver_profile   # camera profiles
+  config_entity: sensor.hallway_panel_screensaver_profile    # live options
+```
+
+What the attribute holds today:
+
+| When | `wallpanel` attribute |
+| --- | --- |
+| A camera profile is showing | `{}` (the camera profile decides) |
+| Night mode, *Night shows* = Screensaver | `{"show_images": <Photos at night>}` |
+| Otherwise | `{}` (the dashboard's normal settings) |
+
+Because these options beat every profile, the integration publishes nothing while a camera is showing. If the sensor is missing or unavailable, WallPanel ignores it and uses the dashboard config.
 
 ## Rules
 
 1. **Dark** turns on at or below *Dark at or below*, and off once the light stays at or above *Light at or above* for *Light for*.
 2. **Mode** is night when night mode is on, the time allows it, and either the house night entity is on, or the room is dark and the panel has been untouched for *Untouched for*. It stays night while the room is dark or the house night entity is on. Otherwise it is the time band.
-3. **Screensaver profile** is the camera profile while one is set, else the night profile while in night mode with *Night shows* = Screensaver, else `none`.
+3. **Screensaver profile** is the camera profile while one is set, else the night profile while in night mode with *Night shows* = Screensaver, else `none`. Its **live settings** follow the table above.
 4. **Starting the screensaver:** with *Night shows* = Screensaver, the screensaver is started once the panel has been untouched for *Untouched for* in night mode, and again after each touch.
 5. **Navigation:** in night mode the panel goes to the night view once untouched for *Untouched for*. Leaving night mode on the night view sends it home at once. Off the home view and untouched for *Return home after*, it goes home. Paths in *Leave alone on* are never touched.
 
@@ -79,7 +101,7 @@ custom_components/wall_panel_manager/
   pipeline.py        wiring: gathers inputs, runs the nodes, publishes, acts
   entity.py          base entity: puts entities on the panel's own device
   sensor.py          Mode, Screensaver profile
-  switch.py          Knock at night
+  switch.py          per-panel on/off settings (Knock at night, Photos at night)
   binary_sensor.py   Dark
   nodes/             pure rules, no Home Assistant imports
     band.py          clock -> day / evening
@@ -89,6 +111,7 @@ custom_components/wall_panel_manager/
     navigation.py    mode + where the panel is -> where it should go
     screensaver_profile.py  mode + camera -> WallPanel profile name
     screensaver_start.py    mode + touch -> start the screensaver now?
+    wallpanel_settings.py   mode + camera + settings -> live WallPanel options
   adapters/          the only code that talks to Home Assistant
     browser_mod.py   finds a browser's entities; navigate; start/stop screensaver
     states.py        reads entity states as plain values
