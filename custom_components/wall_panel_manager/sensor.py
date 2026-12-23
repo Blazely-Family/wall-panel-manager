@@ -3,10 +3,14 @@
 Mode: day, evening or night.
 Screensaver profile: the WallPanel profile the panel should use right now
 (a camera, the night profile, or "none"). Point WallPanel's profile_entity
-at it.
+at it. Its `wallpanel` attribute holds live WallPanel options (see
+nodes/wallpanel_settings.py); point WallPanel's config_entity at the same
+sensor to use them.
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
@@ -44,7 +48,10 @@ class ModeSensor(PanelEntity, SensorEntity):
 
 
 class ProfileSensor(PanelEntity, SensorEntity):
-    """The WallPanel profile this panel should be showing."""
+    """The WallPanel profile this panel should be showing, plus live options."""
+
+    # Live options change with every mode flip; no need to keep them in history.
+    _unrecorded_attributes = frozenset({"wallpanel"})
 
     def __init__(self, controller) -> None:
         super().__init__(controller, "screensaver_profile")
@@ -52,3 +59,7 @@ class ProfileSensor(PanelEntity, SensorEntity):
     @property
     def native_value(self) -> str:
         return self.controller.profile
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"wallpanel": dict(self.controller.wallpanel)}

@@ -201,6 +201,9 @@
     "switch": {
       "night_knock": {
         "name": "Knock at night"
+      },
+      "night_photos": {
+        "name": "Photos at night"
       }
     }
   },

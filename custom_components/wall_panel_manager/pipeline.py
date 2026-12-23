@@ -1,8 +1,9 @@
 """Wiring: one PanelController per panel.
 
 In:  the hub's options (day/evening start) and one panel sub-entry's data
-Out: the panel's Mode, Dark and Screensaver profile (read by its entities),
-     navigation actions, and starting the screensaver at night
+Out: the panel's Mode, Dark, Screensaver profile and live WallPanel settings
+     (read by its entities), navigation actions, and starting the
+     screensaver at night
 
 This file only connects things: it gathers inputs through the adapters, runs
 them through the nodes in order, and hands the results to the entities and
@@ -13,6 +14,7 @@ the Browser Mod adapter. The rules themselves live in nodes/.
     clock --> night_window -------+|
     activity, house night -------> mode --+--> navigation --------> Browser Mod
     camera profile entity ----------------+--> screensaver_profile -> entity
+    photos at night switch ---------------+--> wallpanel_settings --> entity
                                           +--> screensaver_start --> Browser Mod
 """
 
@@ -66,6 +68,7 @@ from .nodes.navigation import NavInputs, target_path
 from .nodes.night_window import night_allowed
 from .nodes.screensaver_profile import profile_for
 from .nodes.screensaver_start import should_start
+from .nodes.wallpanel_settings import settings_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,8 +131,11 @@ class PanelController:
         self.dark: bool = False
         self.lux: float | None = None
         self.profile: str = profile_for(self.mode, "", "", None)
-        # Optional: a per-panel "Knock at night" switch registers itself here.
+        # Live WallPanel options for config_entity (see nodes/wallpanel_settings).
+        self.wallpanel: dict[str, Any] = {}
+        # Per-panel setting switches write these (see switch.py).
         self.night_knock: bool = False
+        self.night_photos: bool = False
 
         self._bright_since: datetime | None = None
         self._last_sent: tuple[str, datetime] | None = None
@@ -174,6 +180,11 @@ class PanelController:
         """Stop watching."""
         while self._unsubs:
             self._unsubs.pop()()
+
+    @callback
+    def refresh(self) -> None:
+        """Re-run the graph now, e.g. after a setting switch is flipped."""
+        self.hass.async_create_task(self.evaluate())
 
     @callback
     def _on_change(self, _event: Event) -> None:
@@ -242,20 +253,26 @@ class PanelController:
 
         # mode + camera -> screensaver profile
         night_shows = cfg.get(CONF_NIGHT_SHOWS)
+        camera = states.as_text(self.hass, cfg.get(CONF_CAMERA_PROFILE_ENTITY))
         profile = profile_for(
             mode,
             night_shows,
             str(cfg.get(CONF_NIGHT_PROFILE) or ""),
-            states.as_text(self.hass, cfg.get(CONF_CAMERA_PROFILE_ENTITY)),
+            camera,
         )
 
-        changed = (mode, dark, lux, profile) != (
+        # mode + camera + panel settings -> live WallPanel settings
+        wallpanel = settings_for(mode, night_shows, camera, self.night_photos)
+
+        changed = (mode, dark, lux, profile, wallpanel) != (
             self.mode,
             self.dark,
             self.lux,
             self.profile,
+            self.wallpanel,
         )
-        self.mode, self.dark, self.lux, self.profile = mode, dark, lux, profile
+        self.mode, self.dark, self.lux = mode, dark, lux
+        self.profile, self.wallpanel = profile, wallpanel
         if changed:
             async_dispatcher_send(self.hass, signal_update(self.subentry_id))
 
