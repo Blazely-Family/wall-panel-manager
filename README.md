@@ -59,6 +59,7 @@ Release 0.1 covers panels and night mode. Motion camera pop-ups, a pop-up sound,
 | Screensaver profile | sensor | The WallPanel profile the panel should use now: a camera, the night profile, or `none`. Set WallPanel's `profile_entity` to it. Its `wallpanel` attribute holds live WallPanel options (see below); set WallPanel's `config_entity` to the same sensor |
 | Knock at night | switch (config) | Whether this panel should knock for camera alerts in night mode. Remembers its state; off at first |
 | Photos at night | switch (config) | Whether the screensaver keeps showing photos in night mode. Off = black background with the clock and alerts. Remembers its state; off at first |
+| Reload after restart | switch (config) | Reload the panel's page once after each Home Assistant restart. Remembers its state; on at first |
 
 ## Live WallPanel settings
 
@@ -87,7 +88,8 @@ Because these options beat every profile, the integration publishes nothing whil
 2. **Mode** is night when night mode is on, the time allows it, and either the house night entity is on, or the room is dark and the panel has been untouched for *Untouched for*. It stays night while the room is dark or the house night entity is on. Otherwise it is the time band.
 3. **Screensaver profile** is the camera profile while one is set, else the night profile while in night mode with *Night shows* = Screensaver, else `none`. Its **live settings** follow the table above.
 4. **Starting the screensaver:** with *Night shows* = Screensaver, the screensaver is started once the panel has been untouched for *Untouched for* in night mode, and again after each touch.
-5. **Navigation:** in night mode the panel goes to the night view once untouched for *Untouched for*. Leaving night mode on the night view sends it home at once. Off the home view and untouched for *Return home after*, it goes home. Paths in *Leave alone on* are never touched.
+5. **Reload after restart:** after Home Assistant restarts, a panel's page reconnects by itself but parts of it (an intercom card, for example) can stay dead until the page is reloaded. With *Reload after restart* on, each panel's page is reloaded once per start: once Home Assistant has been running for 60 s, the browser has been connected for 10 s and nobody is touching the panel. A panel that is asleep or offline during the restart is reloaded when it next connects. Reloading the integration from Configure does not reload the panels.
+6. **Navigation:** in night mode the panel goes to the night view once untouched for *Untouched for*. Leaving night mode on the night view sends it home at once. Off the home view and untouched for *Return home after*, it goes home. Paths in *Leave alone on* are never touched.
 
 ## Code layout
 
@@ -99,9 +101,10 @@ custom_components/wall_panel_manager/
   config_flow.py     hub form, hub options, Add panel / Configure panel forms
   const.py           names, config keys and defaults (no logic)
   pipeline.py        wiring: gathers inputs, runs the nodes, publishes, acts
+  restart_reload.py  wiring: reloads each panel's page once after a restart
   entity.py          base entity: puts entities on the panel's own device
   sensor.py          Mode, Screensaver profile
-  switch.py          per-panel on/off settings (Knock at night, Photos at night)
+  switch.py          per-panel on/off settings (Knock, Photos at night, Reload after restart)
   binary_sensor.py   Dark
   nodes/             pure rules, no Home Assistant imports
     band.py          clock -> day / evening
@@ -112,8 +115,9 @@ custom_components/wall_panel_manager/
     screensaver_profile.py  mode + camera -> WallPanel profile name
     screensaver_start.py    mode + touch -> start the screensaver now?
     wallpanel_settings.py   mode + camera + settings -> live WallPanel options
+    restart_reload.py       time since start + browser connected -> reload now?
   adapters/          the only code that talks to Home Assistant
-    browser_mod.py   finds a browser's entities; navigate; start/stop screensaver
+    browser_mod.py   finds a browser's entities; navigate; start/stop screensaver; reload
     states.py        reads entity states as plain values
 tests/               one test file per node
 ```
