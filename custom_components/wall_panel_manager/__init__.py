@@ -1,7 +1,8 @@
 """Wall Panel Manager: per-panel mode and navigation for dashboard wall panels.
 
 In:  the hub config entry, with one sub-entry per panel
-Out: a PanelController per panel (pipeline.py) and its entities
+Out: a PanelController per panel (pipeline.py) and its entities, plus a
+     RestartReloader per panel (restart_reload.py)
 
 Adding, changing or removing a panel reloads the entry, so every panel always
 runs with the settings shown in Configure.
@@ -15,6 +16,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import SUBENTRY_PANEL
 from .pipeline import PanelController
+from .restart_reload import RestartReloader
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH]
 
@@ -36,6 +38,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WallPanelConfigEntry) ->
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     for controller in controllers.values():
         controller.start()
+        reloader = RestartReloader(hass, controller)
+        reloader.start()
+        entry.async_on_unload(reloader.stop)
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True
 

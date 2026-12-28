@@ -136,6 +136,7 @@ class PanelController:
         # Per-panel setting switches write these (see switch.py).
         self.night_knock: bool = False
         self.night_photos: bool = False
+        self.reload_after_restart: bool = True
 
         self._bright_since: datetime | None = None
         self._last_sent: tuple[str, datetime] | None = None

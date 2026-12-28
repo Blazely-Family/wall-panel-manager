@@ -3,7 +3,8 @@
 In:  a Browser Mod device id (picked in Configure)
 Out: BrowserLinks - the browser id and the entities this integration reads
      (activity, path) and later plays sound on (player);
-     navigate(), start_screensaver() and stop_screensaver() actions on that browser.
+     navigate(), start_screensaver(), stop_screensaver() and reload_page()
+     actions on that browser.
 
 Browser Mod's entities are found by their unique id suffix on the device, so
 renaming an entity in the UI doesn't break anything.
@@ -37,6 +38,10 @@ _STOP_SCREENSAVER_JS = _WALLPANEL + "?.stopScreensaver(3);"
 
 # Starts WallPanel's screensaver now, if WallPanel is running on this view.
 _START_SCREENSAVER_JS = _WALLPANEL + "?.startScreensaver();"
+
+# Reloads the page. Browser Mod's own refresh doesn't reload every browser
+# (Firefox ignores it), but this works everywhere.
+_RELOAD_PAGE_JS = "location.reload();"
 
 
 @dataclass(frozen=True)
@@ -105,5 +110,15 @@ async def start_screensaver(hass: HomeAssistant, browser_id: str) -> None:
         BROWSER_MOD,
         "javascript",
         {"browser_id": [browser_id], "code": _START_SCREENSAVER_JS},
+        blocking=False,
+    )
+
+
+async def reload_page(hass: HomeAssistant, browser_id: str) -> None:
+    """Reload the browser's page."""
+    await hass.services.async_call(
+        BROWSER_MOD,
+        "javascript",
+        {"browser_id": [browser_id], "code": _RELOAD_PAGE_JS},
         blocking=False,
     )

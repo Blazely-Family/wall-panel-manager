@@ -204,6 +204,9 @@
       },
       "night_photos": {
         "name": "Photos at night"
+      },
+      "reload_after_restart": {
+        "name": "Reload after restart"
       }
     }
   },
